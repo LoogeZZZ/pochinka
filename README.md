@@ -8,11 +8,9 @@
 
 ## Скриншоты
 
-Скриншоты лежат в `docs/screenshots/` (`main.png`, `vpn.png`, `settings.png`) и вставляются ниже, когда готовы.
-
 | Главный экран | VPN | Настройки |
 |---|---|---|
-| main | vpn | settings |
+| ![Главный экран](docs/screenshots/main.png) | ![VPN](docs/screenshots/vpn.png) | ![Настройки](docs/screenshots/settings.png) |
 
 ---
 

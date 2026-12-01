@@ -8,6 +8,14 @@
 
 ---
 
+## Screenshots
+
+| Main screen | VPN | Settings |
+|---|---|---|
+| ![Main screen](docs/screenshots/main.png) | ![VPN](docs/screenshots/vpn.png) | ![Settings](docs/screenshots/settings.png) |
+
+---
+
 ## Sound familiar?
 
 Using the internet properly in Russia currently requires a whole zoo:
