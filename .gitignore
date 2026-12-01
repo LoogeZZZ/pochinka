@@ -13,3 +13,4 @@ release/
 *.tmp
 .vscode/
 .idea/
+.session-bridge/
