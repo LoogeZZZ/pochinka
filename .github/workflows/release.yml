@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag, например v1.2.3'
+        description: 'Tag, например v1.2.3 (можно без v - добавится сам)'
         required: true
 
 permissions:
@@ -28,7 +28,9 @@ jobs:
         env:
           SIGNING_KEY: ${{ secrets.POCHINKA_SIGNING_KEY }}
         run: |
-          $ver = "${{ inputs.tag }}".TrimStart('v')
+          $tag = "${{ inputs.tag }}"
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
+          $ver = $tag.TrimStart('v')
           $dir = Join-Path $env:USERPROFILE '.pochinka-release'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Set-Content -Path (Join-Path $dir 'signing.key') -Value $env:SIGNING_KEY -Encoding ascii
@@ -36,9 +38,27 @@ jobs:
           go run ./tools/signer sign "build\Pochinka-$ver.exe"
           $h = (Get-FileHash "build\Pochinka-$ver.exe" -Algorithm SHA256).Hash.ToLower()
           Set-Content -Path "build\Pochinka-$ver.exe.sha256" -Value "$h *Pochinka-$ver.exe" -Encoding ascii -NoNewline
+      - name: Notes from CHANGELOG
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
+          $ver = $tag.TrimStart('v')
+          $lines = Get-Content CHANGELOG.md
+          $pattern = '^## \[' + [regex]::Escape($ver) + '\]'
+          $idx = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $pattern) { $idx = $i; break } }
+          if ($idx -ge 0) {
+            $end = $lines.Count
+            for ($j = $idx + 1; $j -lt $lines.Count; $j++) { if ($lines[$j] -match '^## \[') { $end = $j; break } }
+            Set-Content -Path notes.md -Value $lines[$idx..($end - 1)]
+          } else {
+            Set-Content -Path notes.md -Value "Версия $ver: см. CHANGELOG.md"
+          }
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ver = "${{ inputs.tag }}".TrimStart('v')
-          gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --title "Починка $ver" --generate-notes "build\Pochinka-$ver.exe" "build\Pochinka-$ver.exe.sig" "build\Pochinka-$ver.exe.sha256"
+          $tag = "${{ inputs.tag }}"
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
+          $ver = $tag.TrimStart('v')
+          gh release create "$tag" --repo ${{ github.repository }} --title "Починка $ver" --notes-file notes.md "build\Pochinka-$ver.exe" "build\Pochinka-$ver.exe.sig" "build\Pochinka-$ver.exe.sha256"
