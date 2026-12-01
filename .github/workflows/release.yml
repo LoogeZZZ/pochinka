@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag, например v1.2.3'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+      - name: Build
+        run: |
+          & "$(go env GOPATH)\bin\wails.exe" build -skipbindings -trimpath -ldflags "-s -w"
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.POCHINKA_SIGNING_KEY }}
+        run: |
+          $ver = "${{ inputs.tag }}".TrimStart('v')
+          $dir = Join-Path $env:USERPROFILE '.pochinka-release'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'signing.key') -Value $env:SIGNING_KEY -Encoding ascii
+          Copy-Item build\bin\Pochinka.exe "build\Pochinka-$ver.exe"
+          go run ./tools/signer sign "build\Pochinka-$ver.exe"
+          $h = (Get-FileHash "build\Pochinka-$ver.exe" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path "build\Pochinka-$ver.exe.sha256" -Value "$h *Pochinka-$ver.exe" -Encoding ascii -NoNewline
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = "${{ inputs.tag }}".TrimStart('v')
+          gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --title "Починка $ver" --generate-notes "build\Pochinka-$ver.exe" "build\Pochinka-$ver.exe.sig" "build\Pochinka-$ver.exe.sha256"

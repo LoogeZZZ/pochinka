@@ -652,7 +652,7 @@ func (m *Manager) startLocked(ctx context.Context) error {
 	}
 	m.mu.Unlock()
 	if len(servers) == 0 {
-		return errors.New("добавьте подписку VPN")
+		return errors.New(notify.Text("добавьте подписку VPN", "add a VPN subscription"))
 	}
 	m.set(func(s *State) { s.Status, s.Error = StatusStarting, "" })
 
@@ -687,7 +687,7 @@ func (m *Manager) startLocked(ctx context.Context) error {
 			}
 		}
 		if len(alive) == 0 {
-			return errors.New("ни один сервер подписки не отвечает - обновите подписку или проверьте интернет")
+			return errors.New(notify.Text("ни один сервер подписки не отвечает - обновите подписку или проверьте интернет", "no subscription server responds - refresh the subscription or check the internet"))
 		}
 		use, active = alive, "Авто · "+alive[0].Name
 	}

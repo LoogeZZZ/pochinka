@@ -427,10 +427,10 @@ func (a *App) SetHotkey(name, combo string) string {
 	case "vpn":
 		cb = a.hotkeyVPN
 	default:
-		return "неизвестная клавиша"
+		return notify.Text("неизвестная клавиша", "unknown hotkey")
 	}
 	if a.hotkeys == nil {
-		return "горячие клавиши недоступны"
+		return notify.Text("горячие клавиши недоступны", "hotkeys unavailable")
 	}
 	if err := a.hotkeys.Set(name, combo, cb); err != nil {
 		return err.Error()
@@ -540,7 +540,7 @@ func (a *App) Toggle() string {
 // Включение обхода выключает VPN: вместе они мешают друг другу.
 func (a *App) SetZapret(on bool) string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	if !on {
 		a.cancelOn()
@@ -570,7 +570,7 @@ func (a *App) SetZapret(on bool) string {
 // SetVPN включает/выключает VPN. Включение VPN выключает обход.
 func (a *App) SetVPN(on bool) string {
 	if a.vpn == nil {
-		return "VPN недоступен - см. журнал"
+		return notify.Text("VPN недоступен - см. журнал", "VPN unavailable - see the log")
 	}
 	if !on {
 		a.cancelOn()
@@ -615,7 +615,7 @@ func (a *App) vpnOff() {
 
 func (a *App) SetStrategy(name string) string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	if err := a.zapret.SetStrategy(a.ctx, name); err != nil {
 		return err.Error()
@@ -628,7 +628,7 @@ func (a *App) SetStrategy(name string) string {
 
 func (a *App) SetGameFilter(mode string) string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	if err := a.zapret.SetGameFilter(a.ctx, mode); err != nil {
 		return err.Error()
@@ -639,7 +639,7 @@ func (a *App) SetGameFilter(mode string) string {
 // SetIPSetMode - фильтр по IP: "" (по списку) | none | any.
 func (a *App) SetIPSetMode(mode string) string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	if err := a.zapret.SetIPSetMode(a.ctx, mode); err != nil {
 		return err.Error()
@@ -656,7 +656,7 @@ type IPSetResult struct {
 // UpdateIPSet - кнопка «Обновить список адресов».
 func (a *App) UpdateIPSet() IPSetResult {
 	if a.zapret == nil {
-		return IPSetResult{Error: "Обход недоступен - см. журнал"}
+		return IPSetResult{Error: notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")}
 	}
 	n, err := a.zapret.UpdateIPSet(a.ctx)
 	if err != nil {
@@ -668,7 +668,7 @@ func (a *App) UpdateIPSet() IPSetResult {
 
 func (a *App) SetGameEnabled(id string, on bool) string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	if err := a.zapret.SetGameEnabled(a.ctx, id, on); err != nil {
 		return err.Error()
@@ -696,7 +696,7 @@ func (a *App) SetAutoUpdate(on bool) {
 // CheckUpdates - ручная проверка обновлений zapret.
 func (a *App) CheckUpdates() string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	ok, err := a.zapret.CheckUpdate(a.ctx)
 	switch {
@@ -810,7 +810,7 @@ func (a *App) SetCheckSites(sites []string) string {
 			continue
 		}
 		if !checkDomain(d) {
-			return "«" + clipErr(d) + "» - это не домен"
+			return notify.Text("«"+clipErr(d)+"» - это не домен", "“"+clipErr(d)+"” is not a domain")
 		}
 		if !seen[d] {
 			seen[d] = true
@@ -818,7 +818,7 @@ func (a *App) SetCheckSites(sites []string) string {
 		}
 	}
 	if len(clean) > 5 {
-		return "Не больше 5 своих сайтов"
+		return notify.Text("Не больше 5 своих сайтов", "No more than 5 of your sites")
 	}
 	_, _ = config.Update(func(c *config.Config) { c.CheckSites = clean })
 	applog.Printf("свои сайты для проверки: %v", clean)

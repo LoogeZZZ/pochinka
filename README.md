@@ -2,7 +2,17 @@
 
 **Discord, YouTube, игры и Telegram одной кнопкой.**
 
-[⬇ Скачать для Windows](https://github.com/LoogeZZZ/pochinka/releases/latest) · Windows 10/11, x64
+[⬇ Скачать для Windows](https://github.com/LoogeZZZ/pochinka/releases/latest) · Windows 10/11, x64 · [English](README.en.md)
+
+---
+
+## Скриншоты
+
+Скриншоты лежат в `docs/screenshots/` (`main.png`, `vpn.png`, `settings.png`) и вставляются ниже, когда готовы.
+
+| Главный экран | VPN | Настройки |
+|---|---|---|
+| main | vpn | settings |
 
 ---
 
@@ -80,6 +90,12 @@ wails build -skipbindings -trimpath -ldflags "-s -w"
 ```
 
 Готовый exe появится в `build/bin/`. Тесты запускаются командой `go test ./...`.
+
+## Сообщество
+
+- [GitHub Discussions](https://github.com/LoogeZZZ/pochinka/discussions) - вопросы и обратная связь
+- [Issues](https://github.com/LoogeZZZ/pochinka/issues) - баги и предложения
+- Telegram-канал: *(ссылка скоро)*
 
 ## Спасибо
 

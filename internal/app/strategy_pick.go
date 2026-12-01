@@ -8,6 +8,7 @@ import (
 
 	"pochinka/internal/applog"
 	"pochinka/internal/health"
+	"pochinka/internal/notify"
 	"pochinka/internal/zapret"
 )
 
@@ -44,7 +45,7 @@ type PickState struct {
 // быструю, остальные показывает списком на выбор.
 func (a *App) AutoPickStrategy() string {
 	if a.zapret == nil {
-		return "Обход недоступен - см. журнал"
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
 	}
 	a.mu.Lock()
 	if a.pick.Running {

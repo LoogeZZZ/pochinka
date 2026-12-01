@@ -397,6 +397,7 @@ func (m *Manager) CheckUpdate(ctx context.Context) (updated bool, err error) {
 	defer m.op.Unlock()
 	m.mu.Lock()
 	prev := m.state.Version
+	prevStrategy := m.state.Strategy
 	m.state.Version = rel.Version
 	m.refreshStrategiesLocked()
 	m.mu.Unlock()
@@ -420,6 +421,17 @@ func (m *Manager) CheckUpdate(ctx context.Context) (updated bool, err error) {
 	m.onChange()
 	m.cleanupOldVersions(rel.Version, prev)
 	notify.Show(notify.Text("Обход обновлён", "Unblocking updated"), rel.Version)
+	// Если в новой версии прежней стратегии нет, выбор меняется на первую -
+	// сообщаем явно, чтобы смена не выглядела как «само сбросилось».
+	m.mu.Lock()
+	strategy := m.state.Strategy
+	m.mu.Unlock()
+	if prevStrategy != "" && prevStrategy != strategy {
+		applog.Printf("zapret: стратегии «%s» нет в %s - включил «%s»", prevStrategy, rel.Version, strategy)
+		notify.Show(notify.Text("Стратегия изменилась", "Strategy changed"),
+			notify.Text("«"+prevStrategy+"» больше нет - включил «"+strategy+"»",
+				"“"+prevStrategy+"” is gone - now using “"+strategy+"”"))
+	}
 	return true, nil
 }
 

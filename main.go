@@ -86,7 +86,8 @@ func main() {
 		Title:            "Починка",
 		Width:            360,
 		Height:           580,
-		DisableResize:    true,
+		MinWidth:         360,
+		MinHeight:        580,
 		Frameless:        true, // своя шапка в интерфейсе, без системной рамки
 		StartHidden:      hasArg("--minimized"),
 		BackgroundColour: windowBackground(),

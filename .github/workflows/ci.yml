@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        # -short пропускает долгие тесты утечек/нагрузки (тысячи loopback-
+        # соединений), которые флакуют на зашумлённых runner'ах. Unit-тесты
+        # и живые тесты с env-гейтами при этом остаются.
+        run: go test -short ./...
+      - name: gofmt check
+        run: |
+          $files = gofmt -l .
+          if ($files) { Write-Error "gofmt нужен для: $files"; exit 1 }
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+      - name: Build
+        run: |
+          & "$(go env GOPATH)\bin\wails.exe" build -skipbindings -trimpath -ldflags "-s -w"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pochinka
+          path: build/bin/Pochinka.exe
