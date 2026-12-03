@@ -218,18 +218,56 @@ func setupTunRoutes(name string) error {
 		}
 	}
 	// IPv6 тоже в туннель: иначе на сетях с IPv6 заблокированные сайты
-	// уходили бы мимо VPN по IPv6. Без IPv6 у провайдера это ничего не
-	// меняет, поэтому ошибки тут не фатальны.
-	for _, args := range [][]string{
-		{"interface", "ipv6", "add", "address", "interface=" + name, "address=fdfe:dcba:9876::1/126", "store=active"},
-		{"interface", "ipv6", "add", "route", "prefix=::/1", "interface=" + name, "metric=1", "store=active"},
-		{"interface", "ipv6", "add", "route", "prefix=8000::/1", "interface=" + name, "metric=1", "store=active"},
-	} {
-		cmd := exec.Command("netsh", args...)
-		hideWindow(cmd)
-		_ = cmd.Run()
+	// уходили бы мимо VPN по IPv6. Но только если у машины реально есть
+	// рабочий IPv6: без него маршрут ::/1 заводит весь IPv6 в туннель, а
+	// xray зависает на IPv6-подключениях (нет родного IPv6-аплинка) и течёт
+	// сокетами в состоянии Bound, пока не кончатся nonpaged pool и порты.
+	if hasIPv6Uplink() {
+		for _, args := range [][]string{
+			{"interface", "ipv6", "add", "address", "interface=" + name, "address=fdfe:dcba:9876::1/126", "store=active"},
+			{"interface", "ipv6", "add", "route", "prefix=::/1", "interface=" + name, "metric=1", "store=active"},
+			{"interface", "ipv6", "add", "route", "prefix=8000::/1", "interface=" + name, "metric=1", "store=active"},
+		} {
+			cmd := exec.Command("netsh", args...)
+			hideWindow(cmd)
+			_ = cmd.Run()
+		}
 	}
 	return nil
+}
+
+// hasIPv6Uplink - есть ли на невиртуальной сетевой карте глобальный
+// IPv6-адрес (2000::/3). Link-local (fe80::) и ULA (fc00::/7) не считаются:
+// по ним в интернет не выйти, а блокировки не обойти.
+func hasIPv6Uplink() bool {
+	list, err := listAdapters()
+	if err != nil {
+		return false
+	}
+	for _, a := range list {
+		if !a.up || isVirtual(a) {
+			continue
+		}
+		ifc, err := net.InterfaceByIndex(a.index)
+		if err != nil {
+			continue
+		}
+		addrs, err := ifc.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipn, ok := addr.(*net.IPNet)
+			if !ok || ipn.IP == nil || ipn.IP.To4() != nil {
+				continue
+			}
+			ip := ipn.IP
+			if ip[0]&0xE0 == 0x20 { // 2000::/3
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func hideWindow(cmd *exec.Cmd) {
