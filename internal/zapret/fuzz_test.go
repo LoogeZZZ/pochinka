@@ -14,6 +14,7 @@ func FuzzSplitArgs(f *testing.F) {
 // Произвольный .bat: разбор не паникует.
 func FuzzParseBat(f *testing.F) {
 	f.Add("start \"z\" /min \"%BIN%winws.exe\" --a=%LISTS%x ^\n--b=%GameFilterTCP%\n")
+	f.Add("start \"z\" /min \"%BIN%winws2.exe\" --lua-init=@\"%LUA%b.lua\" ^\n%YoutubeWSProfile%\n")
 	f.Add("winws.exe\" %UNKNOWN% ^\n^\n")
 	f.Fuzz(func(t *testing.T, s string) {
 		p := filepath.Join(t.TempDir(), "x.bat")

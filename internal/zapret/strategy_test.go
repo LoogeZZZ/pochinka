@@ -42,6 +42,23 @@ func TestSplitArgs(t *testing.T) {
 	}
 }
 
+// YoutubeWSDefaults должен отдавать корректные аргументы: каждый с --,
+// без остатков переменных, кавычек и крышек.
+func TestYoutubeWSDefaultsWellFormed(t *testing.T) {
+	opts, profile := YoutubeWSDefaults()
+	for _, s := range []string{opts, profile} {
+		args := splitArgs(s)
+		if len(args) == 0 {
+			t.Fatalf("пусто: %q", s)
+		}
+		for _, a := range args {
+			if !strings.HasPrefix(a, "--") || strings.ContainsAny(a, `"%^`) {
+				t.Errorf("плохой аргумент %q в %q", a, s)
+			}
+		}
+	}
+}
+
 func TestCompareVersions(t *testing.T) {
 	if CompareVersions("1.10.10", "1.10.3") <= 0 || CompareVersions("1.10.3", "1.10.3") != 0 || CompareVersions("1.9", "1.10.0") >= 0 {
 		t.Fatal("сравнение версий сломано")

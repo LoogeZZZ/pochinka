@@ -143,7 +143,7 @@ func Install(ctx context.Context, versionsDir string, r Release) (string, error)
 	}
 	if !IsInstalled(staging) {
 		os.RemoveAll(staging)
-		return "", errors.New(`файлы zapret (winws.exe, WinDivert) удалил антивирус - добавьте папку C:\ProgramData\Pochinka\zapret в исключения Защитника и нажмите ещё раз`)
+		return "", errors.New(`файлы zapret (winws.exe/winws2.exe, WinDivert) удалил антивирус - добавьте папку C:\ProgramData\Pochinka\zapret в исключения Защитника и нажмите ещё раз`)
 	}
 	_ = os.RemoveAll(final)
 	if err := os.Rename(staging, final); err != nil {
@@ -154,7 +154,17 @@ func Install(ctx context.Context, versionsDir string, r Release) (string, error)
 
 // IsInstalled - есть ли в папке всё нужное для запуска.
 func IsInstalled(dir string) bool {
-	for _, f := range []string{`bin\winws.exe`, `bin\WinDivert.dll`, `bin\WinDivert64.sys`, `bin\cygwin1.dll`} {
+	exe := false
+	for _, f := range []string{`bin\winws2.exe`, `bin\winws.exe`} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			exe = true
+			break
+		}
+	}
+	if !exe {
+		return false
+	}
+	for _, f := range []string{`bin\WinDivert.dll`, `bin\WinDivert64.sys`, `bin\cygwin1.dll`} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			return false
 		}

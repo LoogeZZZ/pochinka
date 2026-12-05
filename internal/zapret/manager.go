@@ -259,7 +259,9 @@ func (m *Manager) startLocked(ctx context.Context) error {
 		return fmt.Errorf("стратегия %q не найдена", st.Strategy)
 	}
 	tcp, udp := GameFilterPorts(st.GameFilter)
-	args, err := ParseBat(bat, Vars{BatDir: dir, GameFilterTCP: tcp, GameFilterUDP: udp})
+	ywsOpts, ywsProfile := YoutubeWSDefaults()
+	args, err := ParseBat(bat, Vars{BatDir: dir, GameFilterTCP: tcp, GameFilterUDP: udp,
+		YoutubeWSOptions: ywsOpts, YoutubeWSProfile: ywsProfile})
 	if err != nil {
 		return fmt.Errorf("%s: %w", st.Strategy, err)
 	}
@@ -288,7 +290,9 @@ func (m *Manager) Stop() {
 	m.want = false
 	m.mu.Unlock()
 	m.run.stop()
-	if pids, _ := winutil.FindProcesses("winws.exe"); len(pids) == 0 {
+	pids1, _ := winutil.FindProcesses("winws.exe")
+	pids2, _ := winutil.FindProcesses("winws2.exe")
+	if len(pids1) == 0 && len(pids2) == 0 {
 		_ = winutil.StopService("WinDivert", 5*time.Second)
 	}
 	m.set(func(s *State) { s.Status, s.Error = StatusStopped, "" })
@@ -589,14 +593,16 @@ func stopForeignZapret(ourDir string) {
 			_ = winutil.KillPID(pid)
 		}
 	}
-	pids, _ := winutil.FindProcesses("winws.exe")
-	for _, pid := range pids {
-		p := winutil.ProcessPath(pid)
-		if p != "" && strings.HasPrefix(strings.ToLower(p), strings.ToLower(paths.ZapretVersionsDir())) {
-			continue
+	for _, exe := range []string{"winws.exe", "winws2.exe"} {
+		pids, _ := winutil.FindProcesses(exe)
+		for _, pid := range pids {
+			p := winutil.ProcessPath(pid)
+			if p != "" && strings.HasPrefix(strings.ToLower(p), strings.ToLower(paths.ZapretVersionsDir())) {
+				continue
+			}
+			applog.Printf("zapret: завершаю посторонний %s (pid %d, %s)", exe, pid, p)
+			_ = winutil.KillPID(pid)
 		}
-		applog.Printf("zapret: завершаю посторонний winws.exe (pid %d, %s)", pid, p)
-		_ = winutil.KillPID(pid)
 	}
 }
 

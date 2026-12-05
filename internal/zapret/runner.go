@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -39,7 +40,10 @@ func newRunner(onState func(bool, error)) (*runner, error) {
 func (r *runner) start(dir string, args []string) error {
 	r.stop()
 
-	exe := filepath.Join(dir, "bin", "winws.exe")
+	exe := filepath.Join(dir, "bin", "winws2.exe")
+	if _, err := os.Stat(exe); err != nil {
+		exe = filepath.Join(dir, "bin", "winws.exe")
+	}
 	firstErr := make(chan error, 1)
 	r.mu.Lock()
 	r.stopped = make(chan struct{})

@@ -40,7 +40,24 @@ func ListStrategies(dir string) ([]Strategy, error) {
 
 func batLaunchesWinws(path string) bool {
 	b, err := os.ReadFile(path)
-	return err == nil && bytes.Contains(bytes.ToLower(b), []byte(`winws.exe"`))
+	if err != nil {
+		return false
+	}
+	low := bytes.ToLower(b)
+	// zapret2 (2.0.0+) запускает winws2.exe, старый zapret - winws.exe.
+	return bytes.Contains(low, []byte(`winws2.exe"`)) || bytes.Contains(low, []byte(`winws.exe"`))
+}
+
+// winwsMarkerIndex - позиция и длина маркера запуска "winws2.exe\"" (zapret2)
+// или "winws.exe\"" (старый zapret); -1, 0 если запуска нет.
+func winwsMarkerIndex(line string) (int, int) {
+	low := asciiLower(line)
+	for _, m := range []string{`winws2.exe"`, `winws.exe"`} {
+		if i := strings.Index(low, m); i >= 0 {
+			return i, len(m)
+		}
+	}
+	return -1, 0
 }
 
 // strategyLess: "general" первым, ALT-N по числу, остальные по алфавиту.
@@ -83,6 +100,19 @@ type Vars struct {
 	BatDir        string // %~dp0 - папка релиза
 	GameFilterTCP string
 	GameFilterUDP string
+	// YoutubeWSOptions / YoutubeWSProfile - режим «Youtube WS» из service.bat
+	// (загрузка видео). Пустые значения - профиль не добавляется.
+	YoutubeWSOptions string
+	YoutubeWSProfile string
+}
+
+// YoutubeWSDefaults - значения по умолчанию (режим ws-disorder, как при
+// отсутствии utils\youtube_ws.enabled). Пути ..\lua\ - относительно bin,
+// куда и cd'ит .bat перед запуском winws2.
+func YoutubeWSDefaults() (options, profile string) {
+	options = `--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"..\lua\wssize-compensate.lua" --lua-init=@"..\lua\wssize-retry.lua"`
+	profile = `--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero --new`
+	return options, profile
 }
 
 // GameFilterPorts повторяет логику :game_switch_status из service.bat.
@@ -138,12 +168,17 @@ func ParseBat(path string, v Vars) ([]string, error) {
 	for sc.Scan() {
 		line := strings.TrimRight(sc.Text(), " \t\r")
 		if !capturing {
-			idx := strings.Index(asciiLower(line), `winws.exe"`)
+			idx, markLen := winwsMarkerIndex(line)
 			if idx < 0 {
 				continue
 			}
 			capturing = true
-			line = line[idx+len(`winws.exe"`):]
+			line = line[idx+markLen:]
+		}
+		// В новых .bat (zapret2) между группами аргументов с ^ стоят пустые
+		// строки - команда на них не заканчивается, пропускаем.
+		if strings.TrimSpace(line) == "" {
+			continue
 		}
 		cont := strings.HasSuffix(line, "^")
 		if cont {
@@ -166,10 +201,13 @@ func ParseBat(path string, v Vars) ([]string, error) {
 	repl := strings.NewReplacer(
 		"%BIN%", batDir+`bin\`,
 		"%LISTS%", batDir+`lists\`,
+		"%LUA%", batDir+`lua\`,
 		"%~dp0", batDir,
 		"%GameFilterTCP%", v.GameFilterTCP,
 		"%GameFilterUDP%", v.GameFilterUDP,
 		"%GameFilter%", v.GameFilterTCP,
+		"%YoutubeWSOptions%", v.YoutubeWSOptions,
+		"%YoutubeWSProfile%", v.YoutubeWSProfile,
 	)
 	expanded := repl.Replace(cmdline.String())
 	if i := strings.Index(expanded, "%"); i >= 0 {
