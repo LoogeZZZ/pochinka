@@ -39,10 +39,11 @@ func (a *App) SupportReport() string {
 	sort.Strings(keys)
 	for _, k := range keys {
 		r := st.Checks[k]
+		name := checkLabel(k)
 		if r.OK {
-			w("  %s: открывается (%d мс)", k, r.Latency)
+			w("  %s: открывается (%d мс)", name, r.Latency)
 		} else {
-			w("  %s: НЕ открывается - %s", k, r.Detail)
+			w("  %s: НЕ открывается - %s", name, r.Detail)
 		}
 	}
 

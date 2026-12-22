@@ -73,9 +73,12 @@ function renderZapretModule(s) {
   else if (z.status === "running") {
     if (s.checking) sub.textContent = t("Проверяю Discord и YouTube…");
     else {
-      const d = s.checks.discord, y = s.checks.youtube;
+      const d = s.checks.discord, y = s.checks.youtube, v = s.checks.video;
       if (d && y) {
-        const bad = [d.ok ? null : "Discord", y.ok ? null : "YouTube"].filter(Boolean);
+        // YouTube теперь проверяется и загрузкой видео (v): сайт может
+        // открываться, а видео - не грузиться.
+        const yOK = y.ok && (!v || v.ok);
+        const bad = [d.ok ? null : "Discord", yOK ? null : "YouTube"].filter(Boolean);
         if (bad.length === 0) { sub.textContent = t("Discord и YouTube открываются"); sub.className = "okline"; }
         else sub.textContent = t("{x} не открывается - смените стратегию", bad.join(t(" и ")));
       } else sub.textContent = t("Стратегия: {x}", prettyName(z.strategy));

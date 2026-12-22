@@ -263,7 +263,7 @@ func (m *Manager) startLocked(ctx context.Context) error {
 		return fmt.Errorf("стратегия %q не найдена", st.Strategy)
 	}
 	tcp, udp := GameFilterPorts(st.GameFilter)
-	ywsOpts, ywsProfile := YoutubeWSDefaults()
+	ywsOpts, ywsProfile := YoutubeWS(config.Load().YouTubeWS)
 	args, err := ParseBat(bat, Vars{BatDir: dir, GameFilterTCP: tcp, GameFilterUDP: udp,
 		YoutubeWSOptions: ywsOpts, YoutubeWSProfile: ywsProfile})
 	if err != nil {
@@ -321,6 +321,17 @@ func (m *Manager) SetStrategy(ctx context.Context, name string) error {
 func (m *Manager) SetGameFilter(ctx context.Context, mode string) error {
 	m.set(func(s *State) { s.GameFilter = mode })
 	if _, err := config.Update(func(c *config.Config) { c.GameFilter = mode }); err != nil {
+		return err
+	}
+	return m.restartIfWanted(ctx)
+}
+
+// SetYouTubeWS меняет режим «YouTube WS» и перезапускает обход, если он включён.
+func (m *Manager) SetYouTubeWS(ctx context.Context, mode string) error {
+	if !ValidYouTubeWSMode(mode) {
+		return errors.New("неизвестный режим YouTube WS")
+	}
+	if _, err := config.Update(func(c *config.Config) { c.YouTubeWS = mode }); err != nil {
 		return err
 	}
 	return m.restartIfWanted(ctx)

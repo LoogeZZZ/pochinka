@@ -647,6 +647,23 @@ func (a *App) SetIPSetMode(mode string) string {
 	return ""
 }
 
+// SetYouTubeWS - переключатель «YouTube WS»: отдельный профиль для видео
+// YouTube (троттлинг googlevideo). Включение = режим ws-disorder по умолчанию.
+func (a *App) SetYouTubeWS(on bool) string {
+	if a.zapret == nil {
+		return notify.Text("Обход недоступен - см. журнал", "Unblocking unavailable - see the log")
+	}
+	mode := zapret.YouTubeWSDisorder
+	if !on {
+		mode = zapret.YouTubeWSDisabled
+	}
+	if err := a.zapret.SetYouTubeWS(a.ctx, mode); err != nil {
+		return err.Error()
+	}
+	a.emitState()
+	return ""
+}
+
 // IPSetResult - ответ кнопки «Обновить список адресов».
 type IPSetResult struct {
 	Count int    `json:"count"`
@@ -723,7 +740,9 @@ func (a *App) RunChecks() {
 	a.mu.Unlock()
 	a.emitState()
 
-	ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
+	// Проверка YouTube теперь включает загрузку куска видео - ей нужно
+	// больше времени, чем обычному запросу страницы.
+	ctx, cancel := context.WithTimeout(a.ctx, 25*time.Second)
 	res := health.CheckAll(ctx, checkSites())
 	cancel()
 
@@ -736,10 +755,11 @@ func (a *App) RunChecks() {
 	a.checks, a.checking = res, false
 	a.mu.Unlock()
 	for k, r := range res {
+		name := checkLabel(k)
 		if r.OK {
-			applog.Printf("проверка %s: открывается (%d мс)", k, r.Latency)
+			applog.Printf("проверка %s: открывается (%d мс)", name, r.Latency)
 		} else {
-			applog.Printf("проверка %s: НЕ открывается - %s", k, r.Detail)
+			applog.Printf("проверка %s: НЕ открывается - %s", name, r.Detail)
 		}
 	}
 	// Раньше оба открывались, теперь нет - стратегия «протухла» (провайдер
@@ -763,6 +783,14 @@ func checksOK(checks map[string]health.Result) bool {
 		}
 	}
 	return true
+}
+
+// checkLabel - человеческое имя проверки (ключи "video" и т.п.).
+func checkLabel(k string) string {
+	if k == "video" {
+		return "YouTube видео"
+	}
+	return k
 }
 
 // checkSites - свои сайты для проверки: только похожие на домен, до 5.

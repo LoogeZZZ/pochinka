@@ -59,6 +59,45 @@ func TestYoutubeWSDefaultsWellFormed(t *testing.T) {
 	}
 }
 
+// Режимы YouTube WS: disabled - ничего не добавляем, остальные - валидные
+// аргументы, как в service.bat zapret-discord-youtube 2.0.0.
+func TestYoutubeWSModes(t *testing.T) {
+	if o, p := YoutubeWS(YouTubeWSDisabled); o != "" || p != "" {
+		t.Fatalf("disabled: должно быть пусто, получили %q %q", o, p)
+	}
+	for _, m := range []string{YouTubeWSDefault, YouTubeWSFake, YouTubeWSDisorder, YouTubeWSDisorder2} {
+		if !ValidYouTubeWSMode(m) {
+			t.Errorf("режим %q должен быть допустимым", m)
+		}
+		o, p := YoutubeWS(m)
+		for _, s := range []string{o, p} {
+			if s == "" {
+				t.Fatalf("режим %q: пустые аргументы", m)
+			}
+			for _, a := range splitArgs(s) {
+				if !strings.HasPrefix(a, "--") || strings.ContainsAny(a, `"%^`) {
+					t.Errorf("режим %q: плохой аргумент %q", m, a)
+				}
+			}
+		}
+		if !strings.Contains(p, "--name=GooglevideoWS") || !strings.Contains(p, "--filter-tcp=443") {
+			t.Errorf("режим %q: в профиле нет GooglevideoWS", m)
+		}
+	}
+	if o, _ := YoutubeWS(YouTubeWSFake); !strings.Contains(o, "--blob=gz:0x00000000") {
+		t.Errorf("ws-fake: нет обязательного --blob=gz:0x00000000")
+	}
+	if _, p1 := YoutubeWS(YouTubeWSDisorder); !strings.Contains(p1, "midsld-1:ip_id=zero") {
+		t.Errorf("ws-disorder: не то действие: %s", p1)
+	}
+	if _, p2 := YoutubeWS(YouTubeWSDisorder2); !strings.Contains(p2, "sld+2,midsld+2,endhost-3") {
+		t.Errorf("ws-disorder2: не то действие: %s", p2)
+	}
+	if ValidYouTubeWSMode("bogus") {
+		t.Error("неизвестный режим не должен быть допустимым")
+	}
+}
+
 func TestCompareVersions(t *testing.T) {
 	if CompareVersions("1.10.10", "1.10.3") <= 0 || CompareVersions("1.10.3", "1.10.3") != 0 || CompareVersions("1.9", "1.10.0") >= 0 {
 		t.Fatal("сравнение версий сломано")

@@ -106,14 +106,53 @@ type Vars struct {
 	YoutubeWSProfile string
 }
 
-// YoutubeWSDefaults - значения по умолчанию (режим ws-disorder, как при
-// отсутствии utils\youtube_ws.enabled). Пути ..\lua\ - относительно bin,
-// куда и cd'ит .bat перед запуском winws2.
-func YoutubeWSDefaults() (options, profile string) {
-	options = `--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"..\lua\wssize-compensate.lua" --lua-init=@"..\lua\wssize-retry.lua"`
-	profile = `--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero --new`
-	return options, profile
+// Режимы «YouTube WS» (обход троттлинга видео YouTube) из service.bat
+// zapret-discord-youtube 2.0.0. Пустая строка - как в апстриме по умолчанию
+// (ws-disorder, когда utils\youtube_ws.enabled нет).
+const (
+	YouTubeWSDefault   = ""
+	YouTubeWSDisabled  = "disabled"
+	YouTubeWSFake      = "ws-fake"
+	YouTubeWSDisorder  = "ws-disorder"
+	YouTubeWSDisorder2 = "ws-disorder2"
+)
+
+// ValidYouTubeWSMode - допустим ли режим YouTube WS.
+func ValidYouTubeWSMode(m string) bool {
+	switch m {
+	case YouTubeWSDefault, YouTubeWSDisabled, YouTubeWSFake, YouTubeWSDisorder, YouTubeWSDisorder2:
+		return true
+	}
+	return false
 }
+
+// YoutubeWS - аргументы профиля «YouTube WS» для режима mode. Точная копия
+// :youtube_ws_status из service.bat: общие опции (--wf-tcp-empty,
+// --ipcache-hostname, lua wssize) и профиль GooglevideoWS с действием для
+// tls_client_hello. mode == "disabled" - выключен (пустые строки). Пути
+// ..\lua\ - относительно bin, куда и cd'ит .bat перед запуском winws2.
+func YoutubeWS(mode string) (options, profile string) {
+	if mode == YouTubeWSDisabled {
+		return "", ""
+	}
+	options = `--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"..\lua\wssize-compensate.lua" --lua-init=@"..\lua\wssize-retry.lua"`
+	var actions, extra string
+	switch mode {
+	case YouTubeWSFake:
+		actions = `--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero`
+		extra = ` --blob=gz:0x00000000`
+	case YouTubeWSDisorder2:
+		actions = `--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero`
+	default: // "" и ws-disorder - как в апстриме по умолчанию
+		actions = `--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero`
+	}
+	profile = `--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello ` + actions + ` --new`
+	return options + extra, profile
+}
+
+// YoutubeWSDefaults - значения по умолчанию (режим ws-disorder, как при
+// отсутствии utils\youtube_ws.enabled).
+func YoutubeWSDefaults() (options, profile string) { return YoutubeWS(YouTubeWSDefault) }
 
 // GameFilterPorts повторяет логику :game_switch_status из service.bat.
 // "12" - заглушка: порт, на котором заведомо ничего нет, чтобы фильтр был

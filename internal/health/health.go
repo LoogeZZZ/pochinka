@@ -77,7 +77,7 @@ func CheckAll(ctx context.Context, extra []string) map[string]Result {
 		seen[d] = true
 		all = append(all, target{key: d, url: "https://" + d + "/", minBytes: 48 << 10})
 	}
-	out := make(map[string]Result, len(all))
+	out := make(map[string]Result, len(all)+1)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, t := range all {
@@ -90,6 +90,16 @@ func CheckAll(ctx context.Context, extra []string) map[string]Result {
 			mu.Unlock()
 		}(t)
 	}
+	// YouTube проверяем не только по странице: параллельно грузим кусок
+	// реального видео с googlevideo (отдельная строка «YouTube видео»).
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		r := checkVideo(ctx)
+		mu.Lock()
+		out["video"] = r
+		mu.Unlock()
+	}()
 	wg.Wait()
 	return out
 }

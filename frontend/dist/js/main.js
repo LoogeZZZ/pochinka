@@ -170,6 +170,11 @@ $("hostsBlock").addEventListener("change", (e) => guarded(async () => {
   const r = await api().SetHostsBlock(on);
   if (r) { e.target.checked = !on; notify(r); }
 }));
+$("youtubeWs").addEventListener("change", (e) => guarded(async () => {
+  const on = e.target.checked;
+  const r = await api().SetYouTubeWS(on);
+  if (r) notify(r);
+}));
 $("autoUpdate").addEventListener("change", (e) => api().SetAutoUpdate(e.target.checked));
 $("checkUpd").addEventListener("click", async () => {
   const lbl = $("checkUpdLabel");

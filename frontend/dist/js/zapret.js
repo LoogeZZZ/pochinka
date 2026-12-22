@@ -1,8 +1,8 @@
 // ---------------- обход блокировок (zapret) ----------------
 
 // Проверка доступности: встроенные сервисы + свои сайты из настроек.
-const CHECK_KEYS = ["discord", "youtube", "twitch"];
-const CHECK_NAMES = { discord: "Discord", youtube: "YouTube", twitch: "Twitch" };
+const CHECK_KEYS = ["discord", "youtube", "video", "twitch"];
+const CHECK_NAMES = { discord: "Discord", youtube: "YouTube", video: "YouTube видео", twitch: "Twitch" };
 
 function renderZapretView(s) {
   const z = s.zapret;
@@ -32,7 +32,7 @@ function renderZapretView(s) {
       li.innerHTML = "<span></span>" +
         '<span class="val">-</span>' +
         (custom ? '<button class="link rm" title="Убрать">×</button>' : "");
-      li.firstChild.textContent = CHECK_NAMES[k] || k;
+      li.firstChild.textContent = t(CHECK_NAMES[k] || k);
       if (custom) li.querySelector(".rm").addEventListener("click", () => guarded(async () => {
         const sites = (S.config.checkSites || []).filter((x) => x !== k);
         const r = await api().SetCheckSites(sites);
@@ -84,6 +84,7 @@ function renderZapretView(s) {
     ? t("обновлён {x}", new Date(z.ipsetUpdated).toLocaleDateString(LANG === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "long" }))
     : t("сейчас - список из zapret");
   $("hostsBlock").checked = !!s.config.hostsBlock;
+  $("youtubeWs").checked = s.config.youtubeWs !== "disabled";
   $("autoUpdate").checked = !!s.config.autoUpdate;
   let ver = z.version || t("не установлен");
   if (z.latestVersion && z.version && z.latestVersion !== z.version) ver += " → " + z.latestVersion;

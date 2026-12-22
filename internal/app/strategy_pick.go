@@ -150,7 +150,7 @@ func (a *App) runPick(ctx context.Context, cancel context.CancelFunc) {
 			continue
 		case <-time.After(1500 * time.Millisecond):
 		}
-		cctx, ccancel := context.WithTimeout(ctx, 15*time.Second)
+		cctx, ccancel := context.WithTimeout(ctx, 20*time.Second)
 		res := health.CheckAll(cctx, checkSites())
 		ccancel()
 		if ctx.Err() != nil {
@@ -160,11 +160,12 @@ func (a *App) runPick(ctx context.Context, cancel context.CancelFunc) {
 		a.checks = res
 		a.mu.Unlock()
 
-		d, y := res["discord"], res["youtube"]
-		applog.Printf("подбор: «%s» - Discord %v, YouTube %v", prettyStrategy(name), d.OK, y.OK)
-		if d.OK || y.OK {
+		d, y, v := res["discord"], res["youtube"], res["video"]
+		yOK := y.OK && v.OK // YouTube засчитываем только если грузится и видео
+		applog.Printf("подбор: «%s» - Discord %v, YouTube %v, видео %v", prettyStrategy(name), d.OK, y.OK, v.OK)
+		if d.OK || yOK {
 			results = append(results, PickResult{Name: name, Pretty: prettyStrategy(name),
-				Discord: d.OK, YouTube: y.OK, Latency: d.Latency + y.Latency})
+				Discord: d.OK, YouTube: yOK, Latency: d.Latency + y.Latency + v.Latency})
 			publish()
 			a.emitState()
 		}

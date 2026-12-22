@@ -17,6 +17,10 @@ type Config struct {
 	GameFilter string `json:"gameFilter"`
 	// IPSetMode - фильтр по IP: "" (по списку) | none | any, см. zapret/ipset.go.
 	IPSetMode string `json:"ipsetMode,omitempty"`
+	// YouTubeWS - режим «YouTube WS» для видео YouTube: "" (по умолчанию
+	// ws-disorder) | disabled | ws-fake | ws-disorder | ws-disorder2.
+	// Переключатель в окне ставит "" (вкл) или "disabled" (выкл).
+	YouTubeWS string `json:"youtubeWs,omitempty"`
 	// HostsBlock - записи hosts для Discord и Telegram из zapret-discord-youtube.
 	HostsBlock bool `json:"hostsBlock,omitempty"`
 	// AutoUpdate - проверять и ставить обновления zapret в фоне.
