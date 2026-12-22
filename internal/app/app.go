@@ -59,7 +59,7 @@ type App struct {
 }
 
 // Version - версия программы (совпадает с productVersion в wails.json).
-const Version = "1.3.0"
+const Version = "1.3.1"
 
 type UIState struct {
 	Zapret    zapret.State             `json:"zapret"`

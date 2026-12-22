@@ -4,9 +4,11 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/energye/systray"
 
+	"pochinka/internal/applog"
 	"pochinka/internal/assets"
 	"pochinka/internal/config"
 	"pochinka/internal/vpn"
@@ -47,6 +49,7 @@ type tray struct {
 	last    string
 	listSig string
 	state   UIState
+	ready   bool // onReady отработал: пункты меню и иконка существуют
 }
 
 // srvSlot - пункт подменю «Серверы» и его текущий сервер.
@@ -101,10 +104,29 @@ func startTray(app *App) *tray {
 
 			t.quit = systray.AddMenuItem(trayT("quit"), "")
 			t.quit.Click(func() { go app.Quit() })
+			t.mu.Lock()
+			t.ready = true
+			t.mu.Unlock()
 			close(ready)
+			// Применить накопленное состояние (если события были до
+			// готовности трея) - иконка и подписи сразу станут верными.
+			app.emitState()
 		}, nil)
 	}()
-	<-ready
+	// Не ждём иконку синхронно: если Windows не дала её создать (обычно
+	// панель задач ещё не готова сразу после входа), Startup не должен
+	// навсегда застревать - иначе не запускаются ни горячие клавиши, ни
+	// восстановление обхода, ни проверки. Библиотека повторяет попытки до
+	// 30 секунд; если так и не вышло - показываем окно, чтобы до приложения
+	// можно было добраться.
+	go func() {
+		select {
+		case <-ready:
+		case <-time.After(45 * time.Second):
+			applog.Printf("трей: иконка не появилась за 45 с - показываю окно")
+			app.ShowWindow()
+		}
+	}()
 	return t
 }
 
@@ -129,13 +151,19 @@ func (t *tray) pickStrategy(s *stratSlot) {
 
 // relabel - после смены языка.
 func (t *tray) relabel() {
+	t.mu.Lock()
+	ready := t.ready
+	st := t.state
+	t.mu.Unlock()
+	if !ready {
+		return
+	}
 	t.open.SetTitle(trayT("open"))
 	t.quit.SetTitle(trayT("quit"))
 	t.servers.SetTitle(trayT("servers"))
 	t.strategies.SetTitle(trayT("strategies"))
 	t.mu.Lock()
 	t.last = ""
-	st := t.state
 	t.mu.Unlock()
 	t.update(st)
 }
@@ -205,11 +233,19 @@ func serverNames(list []vpn.ServerView) []string {
 }
 
 func (t *tray) update(st UIState) {
+	t.mu.Lock()
+	t.state = st
+	ready := t.ready
+	t.mu.Unlock()
+	if !ready {
+		// Трей ещё не готов (или не создался) - запомнили состояние и
+		// выйдем: обращаться к пунктам меню нельзя, пока onReady не был.
+		return
+	}
 	t.updateLists(st)
 	z, v := st.Zapret.Status, st.VPN.Status
 	key := string(z) + "|" + string(v) + "|" + st.VPN.Active + "|" + st.Zapret.Strategy
 	t.mu.Lock()
-	t.state = st
 	if key == t.last {
 		t.mu.Unlock()
 		return

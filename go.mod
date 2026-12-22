@@ -82,3 +82,9 @@ require (
 	layeh.com/gopher-luar v1.0.11 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
+
+// Локальная копия energye/systray с повторами Shell_NotifyIcon: в апстриме
+// v1.0.3 иконка трея не восстанавливается, если Windows ответила ошибкой
+// (обычно при старте сразу после входа в систему), и приложение зависало на
+// startTray, так как onReady не вызывался. См. third_party/systray/LOCAL_CHANGES.md.
+replace github.com/energye/systray => ./third_party/systray
