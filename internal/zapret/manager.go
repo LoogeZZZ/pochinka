@@ -77,6 +77,10 @@ func NewManager(onChange func()) (*Manager, error) {
 	if v := m.pickInstalledVersion(cfg.ZapretVersion); v != "" {
 		m.state.Version = v
 		m.refreshStrategiesLocked()
+		// Старые папки zapret после обновления не нужны: пользовательские
+		// настройки и списки лежат отдельно (config.json, user\), а лишние
+		// версии только путают и занимают место.
+		m.cleanupOldVersions(v)
 	}
 	return m, nil
 }
@@ -418,12 +422,19 @@ func (m *Manager) CheckUpdate(ctx context.Context) (updated bool, err error) {
 			_, _ = config.Update(func(c *config.Config) { c.ZapretVersion = prev })
 			if err2 := m.startLocked(ctx); err2 != nil {
 				m.set(func(s *State) { s.Status, s.Error = StatusError, err2.Error() })
+			} else {
+				// Неудачную новую версию не оставляем: в следующий раз
+				// скачаем её заново и попробуем снова.
+				m.cleanupOldVersions(prev)
 			}
 			return false, err
 		}
 	}
 	m.onChange()
-	m.cleanupOldVersions(rel.Version, prev)
+	// Новая версия установлена и (если обход включён) уже работает -
+	// старую папку удаляем. Пользовательские данные в версиях не лежат:
+	// это config.json, user\* и скачанный ipset-all.txt в папке данных.
+	m.cleanupOldVersions(rel.Version)
 	notify.Show(notify.Text("Обход обновлён", "Unblocking updated"), rel.Version)
 	// Если в новой версии прежней стратегии нет, выбор меняется на первую -
 	// сообщаем явно, чтобы смена не выглядела как «само сбросилось».
@@ -439,21 +450,36 @@ func (m *Manager) CheckUpdate(ctx context.Context) (updated bool, err error) {
 	return true, nil
 }
 
-// cleanupOldVersions оставляет текущую и предыдущую версии (для отката).
-func (m *Manager) cleanupOldVersions(keep ...string) {
-	entries, _ := os.ReadDir(paths.ZapretVersionsDir())
+// cleanupOldVersions оставляет только текущую версию zapret: старые папки
+// удаляются, чтобы не копились. Пользовательские настройки и списки лежат
+// вне папки версий (config.json, user\*, ipset-all.txt в папке данных) -
+// их удаление не затрагивает.
+func (m *Manager) cleanupOldVersions(current string) {
+	if current == "" {
+		return
+	}
+	cleanupVersionsDir(paths.ZapretVersionsDir(), current)
+}
+
+// cleanupVersionsDir - сама чистка (вынесена, чтобы её можно было проверить
+// тестом на временной папке). Удаляет все версии, кроме current, а также
+// недокачанные .partial и временные архивы download-*.zip.
+func cleanupVersionsDir(dir, current string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
 	for _, e := range entries {
-		if !e.IsDir() {
+		name := e.Name()
+		if name == current {
 			continue
 		}
-		skip := false
-		for _, k := range keep {
-			if e.Name() == k {
-				skip = true
-			}
-		}
-		if !skip {
-			_ = os.RemoveAll(filepath.Join(paths.ZapretVersionsDir(), e.Name()))
+		full := filepath.Join(dir, name)
+		switch {
+		case e.IsDir() && (ValidVersion(name) || strings.HasSuffix(name, ".partial")):
+			_ = os.RemoveAll(full)
+		case !e.IsDir() && strings.HasPrefix(name, "download-") && strings.HasSuffix(name, ".zip"):
+			_ = os.Remove(full)
 		}
 	}
 }
