@@ -32,6 +32,13 @@ func TestGameDefaults(t *testing.T) {
 	if !slices.Contains(r.Include, "kolkata-auth.jataterworldwide.com") || !slices.Contains(r.Include, "kolkata-ai.jatater-worldwide.workers.dev") {
 		t.Fatal("домены SWYF не применились")
 	}
+	// EFT и EFT Arena - один тумблер: лаунчер, вход и сервера обеих игр.
+	r = CollectGameRules(nil, []string{"eft"})
+	for _, d := range []string{"tarkov.com", "escapefromtarkov.com", "escapefromtarkov.ru", "battlestategames.com", "challenges.cloudflare.com"} {
+		if !slices.Contains(r.Include, d) {
+			t.Errorf("домен EFT %q не применился", d)
+		}
+	}
 	// Ни одна группа не должна одновременно включать и исключать домен:
 	// исключение в zapret побеждает, включение было бы мёртвым.
 	for _, g := range GameGroups {

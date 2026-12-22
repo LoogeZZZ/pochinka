@@ -31,7 +31,22 @@ func checkVideo(ctx context.Context) Result {
 		return Result{Detail: shortErr(ctx.Err())}
 	}
 	start := time.Now()
-	_, err := fetchVideoSegment(ctx)
+	var err error
+	// Один раз пробуем ещё раз: сразу после запуска обхода первый запрос
+	// может получить разовый сброс, хотя видео потом грузится.
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-time.After(700 * time.Millisecond):
+			case <-ctx.Done():
+				return Result{Detail: shortErr(ctx.Err()), Latency: time.Since(start).Milliseconds()}
+			}
+		}
+		_, err = fetchVideoSegment(ctx)
+		if err == nil {
+			break
+		}
+	}
 	ms := time.Since(start).Milliseconds()
 	if err != nil {
 		return Result{Detail: shortErr(err), Latency: ms}

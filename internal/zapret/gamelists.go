@@ -119,6 +119,22 @@ var GameGroups = []GameGroup{
 			"kolkata-ai.jatater-worldwide.workers.dev",
 		},
 	},
+	{
+		// EFT и EFT Arena: лаунчер, вход, профиль, сервера рейдов и арены
+		// (Flowseal#1895, Steam-обсуждения EFT). tarkov.com покрывает
+		// profile.tarkov.com, arena.tarkov.com, gw.prod.arena.tarkov.com,
+		// eft.tarkov.com с gw-pvp/gw-pve; escapefromtarkov.com - лаунчер,
+		// status и wsn-*. escapefromtarkov.ru и challenges.cloudflare.com -
+		// вход и проверка Cloudflare. Тумблер один на обе игры.
+		ID: "eft", Name: "Escape from Tarkov / Arena", Games: "EFT, EFT Arena: лаунчер, вход, сервера",
+		Include: []string{
+			"tarkov.com",
+			"escapefromtarkov.com",
+			"escapefromtarkov.ru",
+			"battlestategames.com",
+			"challenges.cloudflare.com",
+		},
+	},
 }
 
 // GameRules - итог по всем включённым группам.
